@@ -1,0 +1,56 @@
+name: Build OBS Teleport (Windows)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Checkout OBS Studio Headers
+        uses: actions/checkout@v4
+        with:
+          repository: obsproject/obs-studio
+          path: obs-studio
+          ref: 30.1.2
+
+      - name: Download OBS Studio Binaries
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/obsproject/obs-studio/releases/download/30.1.2/OBS-Studio-30.1.2.zip" -OutFile obs.zip
+          Expand-Archive obs.zip -DestinationPath obs-bin
+          Copy-Item "obs-bin/bin/64bit/obs.dll" -Destination .
+          Copy-Item "obs-bin/bin/64bit/obs-frontend-api.dll" -Destination .
+
+      - name: Install MSYS2 & libjpeg-turbo
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-libjpeg-turbo
+
+      - name: Build Plugin
+        shell: msys2 {0}
+        env:
+          CGO_ENABLED: 1
+          CGO_CFLAGS: "-I${{ github.workspace }}/obs-studio/libobs -I${{ github.workspace }}/obs-studio/UI/obs-frontend-api"
+          CGO_LDFLAGS: "-L${{ github.workspace }} -lobs -lobs-frontend-api -lturbojpeg"
+        run: |
+          go build -buildmode=c-shared -o obs-teleport.dll
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: obs-teleport-windows
+          path: obs-teleport.dll
