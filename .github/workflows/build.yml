@@ -24,6 +24,11 @@ jobs:
           path: obs-studio
           ref: 30.1.2
 
+      - name: Generate OBS config headers
+        run: |
+          cd obs-studio
+          cmake -B build -S . -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF
+
       - name: Download OBS Studio Binaries
         run: |
           Invoke-WebRequest -Uri "https://github.com/obsproject/obs-studio/releases/download/30.1.2/OBS-Studio-30.1.2.zip" -OutFile obs.zip
@@ -39,12 +44,13 @@ jobs:
           install: >-
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-libjpeg-turbo
+          path-type: inherit
 
       - name: Build Plugin
         shell: msys2 {0}
         env:
           CGO_ENABLED: 1
-          CGO_CFLAGS: "-I${{ github.workspace }}/obs-studio/libobs -I${{ github.workspace }}/obs-studio/UI/obs-frontend-api"
+          CGO_CFLAGS: "-I${{ github.workspace }}/obs-studio/libobs -I${{ github.workspace }}/obs-studio/build/config -I${{ github.workspace }}/obs-studio/UI/obs-frontend-api"
           CGO_LDFLAGS: "-L${{ github.workspace }} -lobs -lobs-frontend-api -lturbojpeg"
         run: |
           go build -buildmode=c-shared -o obs-teleport.dll
